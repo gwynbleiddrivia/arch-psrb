@@ -1,0 +1,44 @@
+services:
+  postgresdb:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=blogdb
+      - POSTGRES_USER=hoodie
+      - POSTGRES_PASSWORD=secretpassword
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    ports:
+      - "8080:8080" # Spring Boot API port
+      - "5005:5005" # JDWP debugger port
+    volumes:
+      - ./backend:/app 
+      - ~/.m2:/root/.m2 
+    depends_on:
+      - postgresdb
+    environment:
+      # These override your application.properties for the Docker environment
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgresdb:5432/blogdb
+      - SPRING_DATASOURCE_USERNAME=hoodie
+      - SPRING_DATASOURCE_PASSWORD=secretpassword
+      - SPRING_JPA_HIBERNATE_DDL_AUTO=update # Automatically updates DB schema based on your entities
+      - FIREBASE_CONFIG_PATH=/app/firebase-service-account.json # Example for your Firebase Auth boilerplate
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:5173" # Vite development port
+    volumes:
+      - ./frontend:/app 
+      - /app/node_modules 
+    environment:
+      - VITE_API_URL=http://localhost:8080
+    depends_on:
+      - backend
+
+volumes:
+  postgres-data:
